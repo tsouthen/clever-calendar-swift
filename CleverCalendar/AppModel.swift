@@ -12,6 +12,12 @@ final class AppModel {
         didSet { UserDefaults.standard.set(viewMode.rawValue, forKey: "viewMode") }
     }
     var isAddingCalendar = false
+    /// The calendar whose Get Info sheet is open.
+    var editingCalendarID: UUID?
+
+    var isShowingSheet: Bool {
+        isAddingCalendar || editingCalendarID != nil
+    }
 
     var visibleInterval: DateInterval {
         viewMode.visibleInterval(containing: selectedDate)

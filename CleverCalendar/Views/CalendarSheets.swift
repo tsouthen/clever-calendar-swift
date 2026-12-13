@@ -302,10 +302,17 @@ struct CalendarInfoSheet: View {
                 if let synced = library.lastSynced[id] {
                     LabeledContent("Last updated", value: synced.formatted(date: .abbreviated, time: .shortened))
                 }
-                if case .failed(let message) = library.syncStates[id] {
+                switch library.syncStates[id] {
+                case .failed(let message):
                     LabeledContent("Status") {
                         Text(message).foregroundStyle(.red)
                     }
+                case .offline(let message):
+                    LabeledContent("Status") {
+                        Text("Offline: showing saved events. \(message)").foregroundStyle(.secondary)
+                    }
+                default:
+                    EmptyView()
                 }
             }
 

@@ -5,7 +5,6 @@ struct SidebarView: View {
     @Bindable var model: AppModel
     let library: CalendarLibrary
 
-    @State private var editingID: UUID?
     @State private var removingID: UUID?
 
     var body: some View {
@@ -17,10 +16,11 @@ struct SidebarView: View {
                         color: source.color.color,
                         isVisible: source.isVisible,
                         state: library.syncStates[source.id] ?? .idle,
+                        lastSynced: library.lastSynced[source.id],
                         toggleVisibility: { library.update(source.id) { $0.isVisible.toggle() } }
                     )
                     .contextMenu {
-                        Button("Get Info…") { editingID = source.id }
+                        Button("Get Info…") { model.editingCalendarID = source.id }
                         Button("Refresh") { Task { await library.refresh(source.id) } }
                         Divider()
                         Button("Remove…", role: .destructive) { removingID = source.id }
@@ -55,7 +55,7 @@ struct SidebarView: View {
                 Button("Add Calendar", systemImage: "plus") { model.isAddingCalendar = true }
             }
         }
-        .sheet(item: $editingID) { id in
+        .sheet(item: $model.editingCalendarID) { id in
             CalendarInfoSheet(library: library, id: id)
         }
         .confirmationDialog(
@@ -79,7 +79,13 @@ private struct CalendarRow: View {
     let color: Color
     let isVisible: Bool
     let state: SyncState
+    let lastSynced: Date?
     let toggleVisibility: () -> Void
+
+    private var updatedText: String {
+        guard let lastSynced else { return String(localized: "Not updated yet") }
+        return String(localized: "Updated \(lastSynced.formatted(.relative(presentation: .named)))")
+    }
 
     var body: some View {
         HStack(spacing: 8) {
@@ -100,13 +106,18 @@ private struct CalendarRow: View {
             switch state {
             case .syncing:
                 ProgressView().controlSize(.small)
+            case .offline(let message):
+                Image(systemName: "wifi.slash")
+                    .foregroundStyle(.secondary)
+                    .help(String(localized: "Offline: showing saved events. \(updatedText). (\(message))"))
             case .failed(let message):
                 Image(systemName: "exclamationmark.triangle.fill")
                     .foregroundStyle(.yellow)
-                    .help(message)
+                    .help("\(message) \(updatedText).")
             case .idle:
                 EmptyView()
             }
         }
+        .help(updatedText)
     }
 }

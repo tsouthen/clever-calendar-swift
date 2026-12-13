@@ -14,6 +14,8 @@ struct CalendarOccurrence: Identifiable, Hashable {
 enum SyncState: Equatable {
     case idle
     case syncing
+    /// The server couldn't be reached (no network, VPN down…); saved events are still shown.
+    case offline(String)
     case failed(String)
 }
 
@@ -85,12 +87,23 @@ final class CalendarLibrary {
         revision += 1
     }
 
-    func refreshAll() async {
+    /// - Parameter minimumAge: skip calendars that synced successfully more recently than this
+    ///   (automatic refreshes pass a value; the Refresh command refreshes everything).
+    func refreshAll(minimumAge: TimeInterval = 0) async {
+        let due = sources.filter { source in
+            guard minimumAge > 0, syncStates[source.id] == .idle, let synced = lastSynced[source.id] else { return true }
+            return Date.now.timeIntervalSince(synced) >= minimumAge
+        }
         await withTaskGroup(of: Void.self) { group in
-            for source in sources {
+            for source in due {
                 group.addTask { await self.refresh(source.id) }
             }
         }
+    }
+
+    /// Calendars whose last refresh couldn't reach the server.
+    var hasOfflineCalendars: Bool {
+        syncStates.values.contains { if case .offline = $0 { true } else { false } }
     }
 
     func refresh(_ id: UUID) async {
@@ -109,7 +122,14 @@ final class CalendarLibrary {
         } catch {
             guard sources.contains(where: { $0.id == id }) else { return }
             logger.error("Refresh failed for \(id): \(error.localizedDescription)")
-            syncStates[id] = .failed(error.localizedDescription)
+            syncStates[id] = Self.isConnectivityError(error) ? .offline(error.localizedDescription) : .failed(error.localizedDescription)
+        }
+    }
+
+    private static func isConnectivityError(_ error: Error) -> Bool {
+        switch error {
+        case FeedError.network, CalDAVError.network: true
+        default: false
         }
     }
 

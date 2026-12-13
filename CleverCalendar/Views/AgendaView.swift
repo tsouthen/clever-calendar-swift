@@ -40,7 +40,7 @@ struct AgendaView: View {
                 ForEach(days) { day in
                     Section {
                         ForEach(day.items) { item in
-                            EventButton(item: item, library: library) {
+                            EventButton(item: item, library: library, arrowEdge: .top) {
                                 AgendaRow(
                                     title: item.occurrence.title ?? String(localized: "(No title)"),
                                     location: item.occurrence.location,

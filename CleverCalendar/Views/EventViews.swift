@@ -21,6 +21,8 @@ enum DayBuckets {
 struct EventButton<Label: View>: View {
     let item: CalendarOccurrence
     let library: CalendarLibrary
+    /// Beside the event in grids; below full-width agenda rows.
+    var arrowEdge: Edge = .trailing
     @ViewBuilder let label: () -> Label
 
     @State private var isShowingDetails = false
@@ -34,7 +36,7 @@ struct EventButton<Label: View>: View {
         }
         .buttonStyle(.plain)
         .help(item.occurrence.title ?? String(localized: "(No title)"))
-        .popover(isPresented: $isShowingDetails, arrowEdge: .trailing) {
+        .popover(isPresented: $isShowingDetails, arrowEdge: arrowEdge) {
             EventDetailView(item: item, library: library)
         }
     }

@@ -73,6 +73,20 @@ Background and protocol research: [unified-calendar-handoff.md](unified-calendar
 | M4 | Views: day / week / work-week time grid, month grid, agenda; date picker linked; ⌘1–5, ⌘T | Opus, Medium |
 | M5 | Refresh and polish: periodic + on-wake + manual refresh, per-calendar error status, event detail popover | Sonnet, Medium |
 
+## Refresh (M5)
+
+- On launch, every 15 minutes, 5 s after wake, and when the network returns while a calendar
+  is offline; automatic refreshes skip calendars synced in the last minute. ⌘R refreshes all.
+- Network failures show as "offline" (saved events stay visible); other failures as a warning
+  with the server's message. Hovering a calendar shows when it was last updated.
+
+## Known limitations after v1
+
+- Multi-day all-day events repeat in each day instead of spanning as one bar.
+- CalDAV's first sync downloads the full history; no cut-off yet.
+- Category colors are set in the app (servers don't send them).
+- No editing or notifications (by design for v1).
+
 ## Open items
 
 - Initial CalDAV sync downloads the full history (2,578 resources / 2.4 MB cache for the

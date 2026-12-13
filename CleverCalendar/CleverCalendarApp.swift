@@ -1,9 +1,11 @@
+import CalendarCore
 import SwiftUI
 
 @main
 struct CleverCalendarApp: App {
     @State private var model = AppModel()
     @State private var library = CalendarLibrary.live()
+    @State private var scheduler: RefreshScheduler?
 
     var body: some Scene {
         Window("Clever Calendar", id: "main") {
@@ -11,6 +13,9 @@ struct CleverCalendarApp: App {
                 .frame(minWidth: 800, minHeight: 500)
                 .task {
                     library.load()
+                    let scheduler = RefreshScheduler(library: library)
+                    scheduler.start()
+                    self.scheduler = scheduler
                     await library.refreshAll()
                 }
         }
@@ -19,6 +24,23 @@ struct CleverCalendarApp: App {
             CommandGroup(replacing: .newItem) {
                 Button("Add Calendar…") { model.isAddingCalendar = true }
                     .keyboardShortcut("n")
+            }
+            CommandGroup(before: .sidebar) {
+                ForEach(Array(CalendarViewMode.allCases.enumerated()), id: \.element) { index, mode in
+                    Button(String(localized: mode.title)) { model.viewMode = mode }
+                        .keyboardShortcut(KeyEquivalent(Character(String(index + 1))))
+                }
+                Divider()
+                Button("Go to Today") { model.goToToday() }
+                    .keyboardShortcut("t")
+                // Disabled while a sheet is open, so ⌘← / ⌘→ still move the cursor in its text fields.
+                Button("Previous") { model.step(by: -1) }
+                    .keyboardShortcut(.leftArrow)
+                    .disabled(model.isShowingSheet)
+                Button("Next") { model.step(by: 1) }
+                    .keyboardShortcut(.rightArrow)
+                    .disabled(model.isShowingSheet)
+                Divider()
             }
             CommandMenu("Calendar") {
                 Button("Refresh All") { Task { await library.refreshAll() } }

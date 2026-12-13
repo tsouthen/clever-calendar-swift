@@ -7,6 +7,8 @@ public struct CalendarSource: Codable, Identifiable, Hashable, Sendable {
         /// A read-only `.ics` feed fetched from a URL (Google secret address, Outlook published
         /// calendar, iCloud public calendar, …).
         case subscription(provider: SubscriptionProvider)
+        /// One calendar collection of a CalDAV account (e.g. Kopano).
+        case caldav(accountID: UUID, calendarURL: URL)
     }
 
     public var id: UUID
@@ -21,6 +23,24 @@ public struct CalendarSource: Codable, Identifiable, Hashable, Sendable {
         self.color = color
         self.isVisible = isVisible
         self.kind = kind
+    }
+}
+
+/// A CalDAV server login shared by the calendars added from it. The password is in the
+/// `SecretStore`, keyed by `id`.
+public struct CalDAVAccount: Codable, Identifiable, Hashable, Sendable {
+    public var id: UUID
+    public var serverURL: URL
+    public var username: String
+    /// Detected from the server; Kopano quirks are handled for every server, so this is
+    /// informational.
+    public var isKopano: Bool
+
+    public init(id: UUID = UUID(), serverURL: URL, username: String, isKopano: Bool) {
+        self.id = id
+        self.serverURL = serverURL
+        self.username = username
+        self.isKopano = isKopano
     }
 }
 

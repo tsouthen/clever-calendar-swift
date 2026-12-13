@@ -31,6 +31,11 @@ public struct CalendarStore: Sendable {
     }
 
     private var sourcesURL: URL { directory.appending(path: "calendars.json") }
+    private var accountsURL: URL { directory.appending(path: "accounts.json") }
+
+    private func calDAVURL(_ id: UUID) -> URL {
+        directory.appending(path: "CalDAV", directoryHint: .isDirectory).appending(path: "\(id.uuidString).json")
+    }
 
     private func feedURL(_ id: UUID) -> URL {
         directory.appending(path: "Feeds", directoryHint: .isDirectory).appending(path: "\(id.uuidString).json")
@@ -45,6 +50,24 @@ public struct CalendarStore: Sendable {
         try write(JSONEncoder.pretty.encode(sources), to: sourcesURL)
     }
 
+    public func loadAccounts() throws -> [CalDAVAccount] {
+        guard FileManager.default.fileExists(atPath: accountsURL.path(percentEncoded: false)) else { return [] }
+        return try JSONDecoder().decode([CalDAVAccount].self, from: Data(contentsOf: accountsURL))
+    }
+
+    public func saveAccounts(_ accounts: [CalDAVAccount]) throws {
+        try write(JSONEncoder.pretty.encode(accounts), to: accountsURL)
+    }
+
+    public func loadCalDAV(_ id: UUID) -> CalDAVCache? {
+        guard let data = try? Data(contentsOf: calDAVURL(id)) else { return nil }
+        return try? JSONDecoder().decode(CalDAVCache.self, from: data)
+    }
+
+    public func saveCalDAV(_ cache: CalDAVCache, for id: UUID) throws {
+        try write(JSONEncoder().encode(cache), to: calDAVURL(id))
+    }
+
     /// Nil when there is no cache yet or it can't be read (e.g. written by an older format).
     public func loadFeed(_ id: UUID) -> CachedFeed? {
         guard let data = try? Data(contentsOf: feedURL(id)) else { return nil }
@@ -57,6 +80,7 @@ public struct CalendarStore: Sendable {
 
     public func deleteFeed(_ id: UUID) {
         try? FileManager.default.removeItem(at: feedURL(id))
+        try? FileManager.default.removeItem(at: calDAVURL(id))
     }
 
     private func write(_ data: Data, to url: URL) throws {

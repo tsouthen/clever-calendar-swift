@@ -43,6 +43,12 @@ public struct ICSCalendar: Hashable, Codable, Sendable {
     /// `PRODID` of the first VCALENDAR, e.g. `-//Google Inc//Google Calendar 70.9054//EN`.
     public var productID: String?
     public var events: [ICSEvent]
+
+    public init(name: String? = nil, productID: String? = nil, events: [ICSEvent]) {
+        self.name = name
+        self.productID = productID
+        self.events = events
+    }
 }
 
 public enum ICSParseError: Error, Equatable {
@@ -138,6 +144,37 @@ public enum ICSParser {
         }
         event.isTransparent = component.first("TRANSP")?.value.trimmingCharacters(in: .whitespaces).uppercased() == "TRANSPARENT"
         event.sequence = component.first("SEQUENCE").flatMap { Int($0.value.trimmingCharacters(in: .whitespaces)) } ?? 0
+
+        // Exchange/Outlook and Kopano can mark an all-day event with this flag while writing
+        // midnight-to-midnight date-times in a zone instead of VALUE=DATE.
+        if component.first("X-MICROSOFT-CDO-ALLDAYEVENT")?.value.trimmingCharacters(in: .whitespaces).uppercased() == "TRUE" {
+            event.convertMidnightTimesToAllDay()
+        }
         return event
+    }
+}
+
+extension ICSEvent {
+    /// Turns midnight date-times into dates, only when start (and end, if any) are both at
+    /// midnight; a flagged event with real times is left alone.
+    mutating func convertMidnightTimesToAllDay() {
+        func midnightDate(_ value: ICSDateValue?) -> CivilDate? {
+            guard case .dateTime(let local, _)? = value,
+                  local.hour == 0, local.minute == 0, local.second == 0 else { return nil }
+            return local.date
+        }
+        guard let startDate = midnightDate(start) else { return }
+        if end != nil {
+            guard let endDate = midnightDate(end) else { return }
+            end = .date(endDate)
+        }
+        start = .date(startDate)
+        let toDate = { (value: ICSDateValue) -> ICSDateValue in
+            if case .dateTime(let local, _) = value { return .date(local.date) }
+            return value
+        }
+        exceptionDates = exceptionDates.map(toDate)
+        recurrenceDates = recurrenceDates.map(toDate)
+        recurrenceID = recurrenceID.map(toDate)
     }
 }

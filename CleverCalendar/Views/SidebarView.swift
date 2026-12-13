@@ -33,7 +33,7 @@ struct SidebarView: View {
                 ContentUnavailableView {
                     Label("No Calendars", systemImage: "calendar.badge.plus")
                 } description: {
-                    Text("Add a Google or Outlook calendar address to get started.")
+                    Text("Add a Google or Outlook calendar address, or a Kopano or other CalDAV account.")
                 } actions: {
                     Button("Add Calendar…") { model.isAddingCalendar = true }
                 }

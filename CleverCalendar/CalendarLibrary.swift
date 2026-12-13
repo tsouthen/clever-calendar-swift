@@ -21,6 +21,7 @@ enum SyncState: Equatable {
 @Observable
 final class CalendarLibrary {
     private(set) var sources: [CalendarSource] = []
+    private(set) var accounts: [CalDAVAccount] = []
     private(set) var syncStates: [UUID: SyncState] = [:]
     private(set) var lastSynced: [UUID: Date] = [:]
     /// Bumped whenever events or visibility change, so derived views can recompute.
@@ -28,17 +29,20 @@ final class CalendarLibrary {
 
     @ObservationIgnored private var calendars: [UUID: ICSCalendar] = [:]
     @ObservationIgnored private var validators: [UUID: FeedValidators] = [:]
+    @ObservationIgnored private var calDAVCaches: [UUID: CalDAVCache] = [:]
     @ObservationIgnored private var occurrenceCache: (key: String, value: [CalendarOccurrence])?
 
     private let store: CalendarStore
     private let secrets: any SecretStore
     private let fetcher: SubscriptionFetcher
+    private let session: URLSession
     private let logger = Logger(subsystem: "com.listotechnologies.clevercalendar", category: "library")
 
-    init(store: CalendarStore, secrets: any SecretStore, fetcher: SubscriptionFetcher = SubscriptionFetcher()) {
+    init(store: CalendarStore, secrets: any SecretStore, fetcher: SubscriptionFetcher = SubscriptionFetcher(), session: URLSession = .shared) {
         self.store = store
         self.secrets = secrets
         self.fetcher = fetcher
+        self.session = session
     }
 
     static func live() -> CalendarLibrary {
@@ -53,14 +57,24 @@ final class CalendarLibrary {
     func load() {
         do {
             sources = try store.loadSources()
+            accounts = try store.loadAccounts()
         } catch {
             logger.error("Couldn't read calendar list: \(error.localizedDescription)")
         }
         for source in sources {
-            if let feed = store.loadFeed(source.id) {
-                calendars[source.id] = feed.calendar
-                validators[source.id] = feed.validators
-                lastSynced[source.id] = feed.fetchedAt
+            switch source.kind {
+            case .subscription:
+                if let feed = store.loadFeed(source.id) {
+                    calendars[source.id] = feed.calendar
+                    validators[source.id] = feed.validators
+                    lastSynced[source.id] = feed.fetchedAt
+                }
+            case .caldav:
+                if let cache = store.loadCalDAV(source.id) {
+                    calDAVCaches[source.id] = cache
+                    calendars[source.id] = cache.calendar
+                    lastSynced[source.id] = cache.fetchedAt
+                }
             }
             syncStates[source.id] = .idle
         }
@@ -76,27 +90,16 @@ final class CalendarLibrary {
     }
 
     func refresh(_ id: UUID) async {
-        guard syncStates[id] != .syncing, sources.contains(where: { $0.id == id }) else { return }
+        guard syncStates[id] != .syncing, let source = source(id) else { return }
         syncStates[id] = .syncing
         do {
-            guard let text = try secrets.secret(for: id.uuidString),
-                  let url = SubscriptionFetcher.normalizedURL(text)
-            else { throw FeedError.invalidURL }
-            let result = try await fetcher.fetch(url, previous: validators[id])
-            // The calendar may have been removed while the request was in flight.
-            guard sources.contains(where: { $0.id == id }) else { return }
-            switch result {
-            case .unchanged(let newValidators):
-                validators[id] = newValidators
-                if let calendar = calendars[id] {
-                    save(CachedFeed(calendar: calendar, validators: newValidators, fetchedAt: .now), for: id)
-                }
-            case .updated(let calendar, let newValidators):
-                calendars[id] = calendar
-                validators[id] = newValidators
-                save(CachedFeed(calendar: calendar, validators: newValidators, fetchedAt: .now), for: id)
-                revision += 1
+            switch source.kind {
+            case .subscription:
+                try await refreshSubscription(id)
+            case .caldav(let accountID, let calendarURL):
+                try await refreshCalDAV(id, accountID: accountID, calendarURL: calendarURL)
             }
+            guard sources.contains(where: { $0.id == id }) else { return }
             lastSynced[id] = .now
             syncStates[id] = .idle
         } catch {
@@ -104,6 +107,56 @@ final class CalendarLibrary {
             logger.error("Refresh failed for \(id): \(error.localizedDescription)")
             syncStates[id] = .failed(error.localizedDescription)
         }
+    }
+
+    private func refreshSubscription(_ id: UUID) async throws {
+        guard let text = try secrets.secret(for: id.uuidString),
+              let url = SubscriptionFetcher.normalizedURL(text)
+        else { throw FeedError.invalidURL }
+        let result = try await fetcher.fetch(url, previous: validators[id])
+        // The calendar may have been removed while the request was in flight.
+        guard sources.contains(where: { $0.id == id }) else { return }
+        switch result {
+        case .unchanged(let newValidators):
+            validators[id] = newValidators
+            if let calendar = calendars[id] {
+                save(CachedFeed(calendar: calendar, validators: newValidators, fetchedAt: .now), for: id)
+            }
+        case .updated(let calendar, let newValidators):
+            calendars[id] = calendar
+            validators[id] = newValidators
+            save(CachedFeed(calendar: calendar, validators: newValidators, fetchedAt: .now), for: id)
+            revision += 1
+        }
+    }
+
+    private func refreshCalDAV(_ id: UUID, accountID: UUID, calendarURL: URL) async throws {
+        let client = try client(for: accountID)
+        let result = try await client.sync(calendarURL, previous: calDAVCaches[id])
+        guard sources.contains(where: { $0.id == id }) else { return }
+        var cache: CalDAVCache
+        switch result {
+        case .unchanged:
+            guard let previous = calDAVCaches[id] else { return }
+            cache = previous
+            cache.fetchedAt = .now
+        case .updated(let updated):
+            cache = updated
+            calendars[id] = updated.calendar
+            revision += 1
+        }
+        calDAVCaches[id] = cache
+        do {
+            try store.saveCalDAV(cache, for: id)
+        } catch {
+            logger.error("Couldn't cache calendar \(id): \(error.localizedDescription)")
+        }
+    }
+
+    private func client(for accountID: UUID) throws -> CalDAVClient {
+        guard let account = account(accountID) else { throw CalDAVError.noCalendarHome }
+        guard let password = try secrets.secret(for: accountID.uuidString) else { throw CalDAVError.unauthorized }
+        return CalDAVClient(serverURL: account.serverURL, username: account.username, password: password, session: session)
     }
 
     // MARK: Editing
@@ -141,13 +194,25 @@ final class CalendarLibrary {
     }
 
     func remove(_ id: UUID) {
+        guard let source = source(id) else { return }
         sources.removeAll { $0.id == id }
         calendars[id] = nil
         validators[id] = nil
+        calDAVCaches[id] = nil
         syncStates[id] = nil
         lastSynced[id] = nil
         store.deleteFeed(id)
-        try? secrets.deleteSecret(for: id.uuidString)
+        switch source.kind {
+        case .subscription:
+            try? secrets.deleteSecret(for: id.uuidString)
+        case .caldav(let accountID, _):
+            // The account (and its password) goes with its last calendar.
+            if !sources.contains(where: { $0.accountID == accountID }) {
+                accounts.removeAll { $0.id == accountID }
+                try? secrets.deleteSecret(for: accountID.uuidString)
+                saveAccounts()
+            }
+        }
         saveSources()
         revision += 1
     }
@@ -155,6 +220,74 @@ final class CalendarLibrary {
     /// The subscription address, for showing in the info sheet.
     func address(of id: UUID) -> String? {
         try? secrets.secret(for: id.uuidString)
+    }
+
+    // MARK: CalDAV accounts
+
+    func account(_ id: UUID) -> CalDAVAccount? {
+        accounts.first { $0.id == id }
+    }
+
+    /// Signs in and lists the account's calendars, without saving anything.
+    func discoverCalDAV(server: String, username: String, password: String) async throws -> (serverURL: URL, discovery: CalDAVDiscovery) {
+        guard let serverURL = CalDAVClient.normalizedServerURL(server) else { throw CalDAVError.invalidURL }
+        let client = CalDAVClient(serverURL: serverURL, username: username, password: password, session: session)
+        return (serverURL, try await client.discover())
+    }
+
+    /// Whether a calendar from this server is already in the list.
+    func contains(calendarURL: URL) -> Bool {
+        sources.contains { $0.calendarURL == calendarURL }
+    }
+
+    /// Saves the login (reusing an existing account for the same server and user, with the new
+    /// password) and adds the chosen calendars, then syncs them.
+    func addCalDAV(serverURL: URL, username: String, password: String, isKopano: Bool, calendars chosen: [CalDAVCalendarInfo]) async throws {
+        var account = accounts.first { $0.serverURL == serverURL && $0.username == username }
+            ?? CalDAVAccount(serverURL: serverURL, username: username, isKopano: isKopano)
+        account.isKopano = isKopano
+        try secrets.setSecret(password, for: account.id.uuidString)
+        if let index = accounts.firstIndex(where: { $0.id == account.id }) {
+            accounts[index] = account
+        } else {
+            accounts.append(account)
+        }
+        saveAccounts()
+
+        var added: [UUID] = []
+        for info in chosen where !contains(calendarURL: info.url) {
+            let source = CalendarSource(
+                name: info.name,
+                color: info.color ?? CalendarColor.nextPreset(excluding: sources.map(\.color)),
+                kind: .caldav(accountID: account.id, calendarURL: info.url)
+            )
+            sources.append(source)
+            syncStates[source.id] = .idle
+            added.append(source.id)
+        }
+        saveSources()
+        revision += 1
+        // Previously failing calendars of this account may work with the new password.
+        let retry = sources.filter { $0.accountID == account.id && !added.contains($0.id) }.map(\.id)
+        await withTaskGroup(of: Void.self) { group in
+            for id in added + retry {
+                group.addTask { await self.refresh(id) }
+            }
+        }
+    }
+
+    /// Replaces an account's saved password and re-syncs its calendars.
+    func setPassword(_ password: String, forAccount accountID: UUID) async {
+        do {
+            try secrets.setSecret(password, for: accountID.uuidString)
+        } catch {
+            logger.error("Couldn't save password: \(error.localizedDescription)")
+            return
+        }
+        let ids = sources.filter { $0.accountID == accountID }.map(\.id)
+        await withTaskGroup(of: Void.self) { group in
+            for id in ids { group.addTask { await self.refresh(id) } }
+        }
     }
 
     // MARK: Occurrences
@@ -188,11 +321,29 @@ final class CalendarLibrary {
         }
     }
 
+    private func saveAccounts() {
+        do {
+            try store.saveAccounts(accounts)
+        } catch {
+            logger.error("Couldn't save accounts: \(error.localizedDescription)")
+        }
+    }
+
     private func save(_ feed: CachedFeed, for id: UUID) {
         do {
             try store.saveFeed(feed, for: id)
         } catch {
             logger.error("Couldn't cache feed \(id): \(error.localizedDescription)")
         }
+    }
+}
+
+extension CalendarSource {
+    var accountID: UUID? {
+        if case .caldav(let accountID, _) = kind { accountID } else { nil }
+    }
+
+    var calendarURL: URL? {
+        if case .caldav(_, let url) = kind { url } else { nil }
     }
 }

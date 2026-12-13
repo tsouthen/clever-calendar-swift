@@ -41,10 +41,24 @@ Background and protocol research: [unified-calendar-handoff.md](unified-calendar
 - **Storage:** calendar settings in JSON and per-calendar event caches in Application
   Support (moving to an App Group container when widgets arrive). Secrets (CalDAV password,
   Google secret URL) in Keychain.
-- **Kopano:** auto-detected from server headers / `PRODID` (signals to be confirmed against
-  the real server), with a manual "Kopano" checkbox. Quirks:
-  - ignore `supported-calendar-component-set`
-  - never use `<C:expand>`; expand recurrences locally
+- **Kopano** (confirmed against a real Kopano 8.7.25 server, Dec 2026, via
+  `scripts/kopano-probe.sh`): detected from the `Server: Kopano` response header, with
+  `/FLDPRFX_` folder hrefs as a fallback; no manual checkbox needed, because every quirk is
+  handled for all servers:
+  - OPTIONS sends no `DAV:` header: don't check capabilities.
+  - `supported-calendar-component-set` can omit VEVENT (the main "Calendar" lists only
+    VTIMEZONE): only use it to skip VTODO-only task lists.
+  - `calendar-query` time-range filters are ignored (all events come back): list the whole
+    collection with a Depth 1 PROPFIND for ETags instead.
+  - `sync-collection` returns HTTP 500 and `sync-token` is 404: sync by ctag (`getctag`),
+    then ETag diff, then `calendar-multiget` of changed hrefs in batches of 50.
+  - ETags are unquoted numbers: treat them as opaque strings.
+  - The scheduling inbox (`FLDPRFX_Inbox`) is listed as an ordinary calendar: offered unticked.
+  - never use `<C:expand>`; expand recurrences locally.
+  - Kopano and Exchange may flag all-day events with `X-MICROSOFT-CDO-ALLDAYEVENT:TRUE` on
+    midnight-to-midnight date-times: converted to dates.
+  - Accounts store server and user name in `accounts.json`; the password is in Keychain,
+    keyed by account id, shared by that account's calendars.
 - **Week start** follows the system locale; work week is the Mon–Fri inside that week.
 
 ## Milestones
@@ -61,10 +75,8 @@ Background and protocol research: [unified-calendar-handoff.md](unified-calendar
 
 ## Open items
 
-- Kopano test access for M3 (likely: user runs supplied `curl` commands, responses saved as
-  sanitized fixtures).
-- Keychain on macOS works best with a real signing team; may need the Apple Developer team ID
-  at M2.
+- Initial CalDAV sync downloads the full history (2,578 resources / 2.4 MB cache for the
+  test account, ~80 ms to load at launch). Fine for now; a history cut-off could come later.
 - **Time zone data differs in Xcode's test runner (Dec 2026):** apps on the dev Mac (and
   `swift test`) see tzdata 2026f: Vancouver on permanent UTC−7. Inside `xcodebuild test` the test
   host sees 2025b (Vancouver UTC−8, DST in March), even though it links the same system Foundation.

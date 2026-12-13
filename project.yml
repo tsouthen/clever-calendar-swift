@@ -1,0 +1,65 @@
+name: CleverCalendar
+
+options:
+  bundleIdPrefix: com.listotechnologies
+  deploymentTarget:
+    macOS: "26.0"
+  createIntermediateGroups: true
+  developmentLanguage: en
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+
+packages:
+  CalendarCore:
+    path: Packages/CalendarCore
+
+targets:
+  CleverCalendar:
+    type: application
+    platform: macOS
+    sources:
+      - CleverCalendar
+    dependencies:
+      - package: CalendarCore
+    entitlements:
+      path: CleverCalendar/CleverCalendar.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.network.client: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.listotechnologies.clevercalendar
+        PRODUCT_NAME: Clever Calendar
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Clever Calendar
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
+        INFOPLIST_KEY_NSHumanReadableCopyright: "© 2026 Listo Technologies"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        # Sign to run locally until a development team is configured.
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_IDENTITY: "-"
+        ENABLE_HARDENED_RUNTIME: YES
+        # App code runs on the main actor by default; CalendarCore stays nonisolated.
+        SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+        SWIFT_APPROACHABLE_CONCURRENCY: YES
+        SWIFT_EMIT_LOC_STRINGS: YES
+        LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+
+schemes:
+  CleverCalendar:
+    build:
+      targets:
+        CleverCalendar: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - package: CalendarCore/CalendarCoreTests
+    archive:
+      config: Release

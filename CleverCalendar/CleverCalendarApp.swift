@@ -25,5 +25,9 @@ struct CleverCalendarApp: App {
                     .keyboardShortcut("r")
             }
         }
+
+        Settings {
+            SettingsView(library: library)
+        }
     }
 }

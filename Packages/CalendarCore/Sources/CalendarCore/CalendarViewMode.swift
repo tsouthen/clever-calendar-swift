@@ -50,6 +50,27 @@ public enum CalendarViewMode: String, CaseIterable, Codable, Sendable, Identifia
         }
     }
 
+    /// The days a month grid shows: whole weeks (per the locale's first weekday) covering the
+    /// month of `date`, so 4–6 rows.
+    public static func monthGridInterval(containing date: Date, calendar: Calendar = .current) -> DateInterval {
+        let month = calendar.dateInterval(of: .month, for: date)!
+        let firstWeek = calendar.dateInterval(of: .weekOfYear, for: month.start)!
+        let lastDay = calendar.date(byAdding: .day, value: -1, to: month.end)!
+        let lastWeek = calendar.dateInterval(of: .weekOfYear, for: lastDay)!
+        return DateInterval(start: firstWeek.start, end: lastWeek.end)
+    }
+
+    /// The start of each day in `interval`.
+    public static func days(in interval: DateInterval, calendar: Calendar = .current) -> [Date] {
+        var days: [Date] = []
+        var day = calendar.startOfDay(for: interval.start)
+        while day < interval.end {
+            days.append(day)
+            day = calendar.date(byAdding: .day, value: 1, to: day)!
+        }
+        return days
+    }
+
     private static func monday(in week: DateInterval, calendar: Calendar) -> Date {
         var day = week.start
         // Weekday 2 is Monday in Foundation's numbering (1 = Sunday).

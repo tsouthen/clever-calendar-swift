@@ -7,8 +7,10 @@ import Observation
 final class AppModel {
     /// The date the views are centred on; driven by the sidebar date picker and navigation buttons.
     var selectedDate: Date = .now
-    // Agenda until the time-grid views arrive in M4.
-    var viewMode: CalendarViewMode = .agenda
+    /// Remembered across launches.
+    var viewMode: CalendarViewMode = CalendarViewMode(rawValue: UserDefaults.standard.string(forKey: "viewMode") ?? "") ?? .week {
+        didSet { UserDefaults.standard.set(viewMode.rawValue, forKey: "viewMode") }
+    }
     var isAddingCalendar = false
 
     var visibleInterval: DateInterval {
@@ -17,6 +19,12 @@ final class AppModel {
 
     func goToToday() {
         selectedDate = .now
+    }
+
+    /// Shows one day in day view, e.g. after clicking a date in week or month view.
+    func show(day: Date) {
+        selectedDate = day
+        viewMode = .day
     }
 
     func step(by direction: Int) {

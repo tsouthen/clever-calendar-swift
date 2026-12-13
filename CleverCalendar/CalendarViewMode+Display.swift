@@ -26,7 +26,7 @@ extension CalendarViewMode {
     func headerTitle(for interval: DateInterval, calendar: Calendar = .current) -> String {
         switch self {
         case .day:
-            return interval.start.formatted(.dateTime.weekday(.wide).month(.wide).day().year())
+            return interval.start.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().year())
         case .month:
             return interval.start.formatted(.dateTime.month(.wide).year())
         case .agenda, .week, .workWeek:

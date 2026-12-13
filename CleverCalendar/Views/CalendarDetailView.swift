@@ -36,16 +36,23 @@ struct CalendarDetailView: View {
     private func content(interval: DateInterval) -> some View {
         switch model.viewMode {
         case .agenda:
-            AgendaView(
-                days: AgendaDay.group(library.occurrences(in: interval), in: interval),
-                colors: Dictionary(uniqueKeysWithValues: library.sources.map { ($0.id, $0.color.color) })
+            AgendaView(days: AgendaDay.group(library.occurrences(in: interval), in: interval), library: library)
+        case .day, .workWeek, .week:
+            TimeGridView(
+                days: CalendarViewMode.days(in: interval),
+                occurrences: library.occurrences(in: interval),
+                library: library,
+                onSelectDay: model.show(day:)
             )
-        default:
-            ContentUnavailableView {
-                Label(model.viewMode.title, systemImage: model.viewMode.systemImage)
-            } description: {
-                Text("This view is coming in a later milestone. Agenda shows your events now.")
-            }
+        case .month:
+            let grid = CalendarViewMode.monthGridInterval(containing: model.selectedDate)
+            MonthView(
+                month: model.selectedDate,
+                days: CalendarViewMode.days(in: grid),
+                occurrences: library.occurrences(in: grid),
+                library: library,
+                onSelectDay: model.show(day:)
+            )
         }
     }
 }

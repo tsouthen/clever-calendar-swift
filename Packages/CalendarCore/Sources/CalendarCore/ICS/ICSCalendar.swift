@@ -25,6 +25,8 @@ public struct ICSEvent: Hashable, Codable, Sendable {
     /// `TRANSP:TRANSPARENT` — the event doesn't block time.
     public var isTransparent = false
     public var sequence = 0
+    /// `CATEGORIES` names, in order, without duplicates.
+    public var categories: [String] = []
 
     public init(uid: String, start: ICSDateValue) {
         self.uid = uid
@@ -144,6 +146,11 @@ public enum ICSParser {
         }
         event.isTransparent = component.first("TRANSP")?.value.trimmingCharacters(in: .whitespaces).uppercased() == "TRANSPARENT"
         event.sequence = component.first("SEQUENCE").flatMap { Int($0.value.trimmingCharacters(in: .whitespaces)) } ?? 0
+        for property in component.all("CATEGORIES") {
+            for name in property.listValues where !event.categories.contains(name) {
+                event.categories.append(name)
+            }
+        }
 
         // Exchange/Outlook and Kopano can mark an all-day event with this flag while writing
         // midnight-to-midnight date-times in a zone instead of VALUE=DATE.

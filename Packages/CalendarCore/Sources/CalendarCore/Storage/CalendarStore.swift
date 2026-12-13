@@ -32,6 +32,7 @@ public struct CalendarStore: Sendable {
 
     private var sourcesURL: URL { directory.appending(path: "calendars.json") }
     private var accountsURL: URL { directory.appending(path: "accounts.json") }
+    private var categoriesURL: URL { directory.appending(path: "categories.json") }
 
     private func calDAVURL(_ id: UUID) -> URL {
         directory.appending(path: "CalDAV", directoryHint: .isDirectory).appending(path: "\(id.uuidString).json")
@@ -57,6 +58,16 @@ public struct CalendarStore: Sendable {
 
     public func saveAccounts(_ accounts: [CalDAVAccount]) throws {
         try write(JSONEncoder.pretty.encode(accounts), to: accountsURL)
+    }
+
+    /// Colors the user gave event categories, by category name.
+    public func loadCategoryColors() throws -> [String: CalendarColor] {
+        guard FileManager.default.fileExists(atPath: categoriesURL.path(percentEncoded: false)) else { return [:] }
+        return try JSONDecoder().decode([String: CalendarColor].self, from: Data(contentsOf: categoriesURL))
+    }
+
+    public func saveCategoryColors(_ colors: [String: CalendarColor]) throws {
+        try write(JSONEncoder.pretty.encode(colors), to: categoriesURL)
     }
 
     public func loadCalDAV(_ id: UUID) -> CalDAVCache? {

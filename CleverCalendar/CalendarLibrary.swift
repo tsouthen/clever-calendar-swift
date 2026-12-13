@@ -22,6 +22,8 @@ enum SyncState: Equatable {
 final class CalendarLibrary {
     private(set) var sources: [CalendarSource] = []
     private(set) var accounts: [CalDAVAccount] = []
+    /// Colors the user picked for event categories (e.g. Kopano/Outlook categories), by name.
+    private(set) var categoryColors: [String: CalendarColor] = [:]
     private(set) var syncStates: [UUID: SyncState] = [:]
     private(set) var lastSynced: [UUID: Date] = [:]
     /// Bumped whenever events or visibility change, so derived views can recompute.
@@ -31,6 +33,7 @@ final class CalendarLibrary {
     @ObservationIgnored private var validators: [UUID: FeedValidators] = [:]
     @ObservationIgnored private var calDAVCaches: [UUID: CalDAVCache] = [:]
     @ObservationIgnored private var occurrenceCache: (key: String, value: [CalendarOccurrence])?
+    @ObservationIgnored private var categoryCache: (revision: Int, names: [String])?
 
     private let store: CalendarStore
     private let secrets: any SecretStore
@@ -58,6 +61,7 @@ final class CalendarLibrary {
         do {
             sources = try store.loadSources()
             accounts = try store.loadAccounts()
+            categoryColors = try store.loadCategoryColors()
         } catch {
             logger.error("Couldn't read calendar list: \(error.localizedDescription)")
         }
@@ -305,6 +309,51 @@ final class CalendarLibrary {
         result.sort { ($0.occurrence.start, $0.occurrence.isAllDay ? 0 : 1) < ($1.occurrence.start, $1.occurrence.isAllDay ? 0 : 1) }
         occurrenceCache = (key, result)
         return result
+    }
+
+    // MARK: Colors and categories
+
+    /// An occurrence's color: its first category that has a color, else its calendar's.
+    func color(for item: CalendarOccurrence) -> CalendarColor {
+        for name in item.occurrence.categories {
+            if let color = categoryColor(name) { return color }
+        }
+        return source(item.calendarID)?.color ?? .presets[0]
+    }
+
+    /// Case-insensitive, since different clients capitalize the same category differently.
+    func categoryColor(_ name: String) -> CalendarColor? {
+        categoryColors[name] ?? categoryColors.first { $0.key.caseInsensitiveCompare(name) == .orderedSame }?.value
+    }
+
+    func setCategoryColor(_ color: CalendarColor?, for name: String) {
+        for key in categoryColors.keys where key.caseInsensitiveCompare(name) == .orderedSame {
+            categoryColors[key] = nil
+        }
+        categoryColors[name] = color
+        do {
+            try store.saveCategoryColors(categoryColors)
+        } catch {
+            logger.error("Couldn't save category colors: \(error.localizedDescription)")
+        }
+        revision += 1
+    }
+
+    /// Every category used by an event in any calendar, plus any that have a color, sorted.
+    var knownCategories: [String] {
+        if let cached = categoryCache, cached.revision == revision { return cached.names }
+        var seen: [String: String] = [:]   // lowercased → first spelling seen
+        for name in categoryColors.keys { seen[name.lowercased()] = name }
+        for calendar in calendars.values {
+            for event in calendar.events {
+                for name in event.categories where seen[name.lowercased()] == nil {
+                    seen[name.lowercased()] = name
+                }
+            }
+        }
+        let names = seen.values.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+        categoryCache = (revision, names)
+        return names
     }
 
     func source(_ id: UUID) -> CalendarSource? {

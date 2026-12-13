@@ -30,7 +30,7 @@ struct AgendaDay: Identifiable {
 
 struct AgendaView: View {
     let days: [AgendaDay]
-    let colors: [UUID: Color]
+    let library: CalendarLibrary
 
     var body: some View {
         if days.isEmpty {
@@ -40,13 +40,16 @@ struct AgendaView: View {
                 ForEach(days) { day in
                     Section {
                         ForEach(day.items) { item in
-                            AgendaRow(
-                                title: item.occurrence.title ?? "(No title)",
-                                location: item.occurrence.location,
-                                timeText: Self.timeText(item.occurrence, dayStart: day.start, dayEnd: day.end),
-                                color: colors[item.calendarID] ?? .accentColor,
-                                isTentative: item.occurrence.status == .tentative
-                            )
+                            EventButton(item: item, library: library) {
+                                AgendaRow(
+                                    title: item.occurrence.title ?? String(localized: "(No title)"),
+                                    location: item.occurrence.location,
+                                    timeText: Self.timeText(item.occurrence, dayStart: day.start, dayEnd: day.end),
+                                    color: library.color(for: item).color,
+                                    isTentative: item.occurrence.status == .tentative
+                                )
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            }
                         }
                     } header: {
                         DayHeader(date: day.start)

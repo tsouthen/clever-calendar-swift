@@ -8,6 +8,29 @@ struct ICSProperty: Sendable {
     var parameters: [String: String]
     var value: String
 
+    /// A comma-separated TEXT list (e.g. CATEGORIES), split on unescaped commas, unescaped,
+    /// trimmed, empty items dropped.
+    var listValues: [String] {
+        var items: [String] = []
+        var current = ""
+        var escaping = false
+        for c in value {
+            if escaping {
+                current.append(c == "n" || c == "N" ? "\n" : c)
+                escaping = false
+            } else if c == "\\" {
+                escaping = true
+            } else if c == "," {
+                items.append(current)
+                current = ""
+            } else {
+                current.append(c)
+            }
+        }
+        items.append(current)
+        return items.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+    }
+
     /// The value with TEXT escapes (`\n`, `\,`, `\;`, `\\`) decoded.
     var textValue: String {
         guard value.contains("\\") else { return value }

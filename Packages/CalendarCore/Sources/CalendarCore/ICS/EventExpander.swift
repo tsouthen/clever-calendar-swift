@@ -17,6 +17,7 @@ public struct EventOccurrence: Identifiable, Hashable, Sendable {
     public var status: EventStatus
     /// False for `TRANSP:TRANSPARENT` events.
     public var isBusy: Bool
+    public var categories: [String] = []
 }
 
 /// Expands parsed events into the occurrences that overlap a date range.
@@ -168,7 +169,8 @@ private struct Expander {
             end: end,
             isAllDay: isAllDay,
             status: event.status,
-            isBusy: !event.isTransparent
+            isBusy: !event.isTransparent,
+            categories: event.categories
         )
     }
 

@@ -5,7 +5,7 @@ import Testing
 struct CalendarViewModeTests {
     private func calendar(firstWeekday: Int) -> Calendar {
         var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "America/Vancouver")!
+        calendar.timeZone = TimeZone(identifier: "America/Los_Angeles")!
         calendar.firstWeekday = firstWeekday
         return calendar
     }
@@ -46,7 +46,7 @@ struct CalendarViewModeTests {
 
     @Test func weekCrossingDSTStartsOnLocaleFirstDay() {
         let cal = calendar(firstWeekday: 1)
-        // DST ends Sunday 1 Nov 2026 in Vancouver.
+        // DST ends Sunday 1 Nov 2026 in Los Angeles.
         let interval = CalendarViewMode.week.visibleInterval(containing: date(2026, 11, 4, in: cal), calendar: cal)
         #expect(interval.start == date(2026, 11, 1, hour: 0, in: cal))
         #expect(interval.end == date(2026, 11, 8, hour: 0, in: cal))

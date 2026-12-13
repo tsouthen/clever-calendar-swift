@@ -1,0 +1,131 @@
+import Foundation
+
+public enum EventStatus: String, Codable, Sendable {
+    case confirmed, tentative, cancelled
+}
+
+/// A VEVENT as written in the file: either a one-off event, the master of a recurring series,
+/// or an override of one instance (`recurrenceID` set).
+///
+/// `Codable` so parsed feeds can be cached and re-expanded without re-downloading.
+public struct ICSEvent: Hashable, Codable, Sendable {
+    public var uid: String
+    public var summary: String?
+    public var notes: String?
+    public var location: String?
+    public var url: String?
+    public var start: ICSDateValue
+    public var end: ICSDateValue?
+    public var duration: ICSDuration?
+    public var recurrenceRules: [RecurrenceRule] = []
+    public var recurrenceDates: [ICSDateValue] = []
+    public var exceptionDates: [ICSDateValue] = []
+    public var recurrenceID: ICSDateValue?
+    public var status: EventStatus = .confirmed
+    /// `TRANSP:TRANSPARENT` — the event doesn't block time.
+    public var isTransparent = false
+    public var sequence = 0
+
+    public init(uid: String, start: ICSDateValue) {
+        self.uid = uid
+        self.start = start
+    }
+
+    public var isRecurring: Bool {
+        !recurrenceRules.isEmpty || !recurrenceDates.isEmpty
+    }
+}
+
+/// The parsed contents of one or more VCALENDAR objects.
+public struct ICSCalendar: Hashable, Codable, Sendable {
+    /// `X-WR-CALNAME`, if present (Google sets it).
+    public var name: String?
+    /// `PRODID` of the first VCALENDAR, e.g. `-//Google Inc//Google Calendar 70.9054//EN`.
+    public var productID: String?
+    public var events: [ICSEvent]
+}
+
+public enum ICSParseError: Error, Equatable {
+    /// The text contains no VCALENDAR (often an HTML error or login page).
+    case notICalendar
+}
+
+public enum ICSParser {
+    /// Parses iCalendar text. Lenient about malformed content: events without a usable DTSTART
+    /// are skipped rather than failing the whole calendar.
+    public static func parse(_ text: String) throws -> ICSCalendar {
+        try parse(components: ICSReader.components(from: text))
+    }
+
+    /// Parses raw UTF-8 bytes as downloaded. Prefer this over decoding to `String` first:
+    /// line folds can split multi-byte characters, which only rejoin correctly as bytes.
+    public static func parse(_ data: Data) throws -> ICSCalendar {
+        try parse(components: ICSReader.components(fromBytes: data))
+    }
+
+    private static func parse(components: [ICSComponent]) throws -> ICSCalendar {
+        let calendars = components.filter { $0.name == "VCALENDAR" }
+        guard !calendars.isEmpty else { throw ICSParseError.notICalendar }
+
+        var normalizer = TimeZoneNormalizer()
+        var events: [ICSEvent] = []
+        for calendar in calendars {
+            for component in calendar.children where component.name == "VEVENT" {
+                if let event = event(from: component, normalizer: &normalizer) {
+                    events.append(event)
+                }
+            }
+        }
+        return ICSCalendar(
+            name: calendars.lazy.compactMap { $0.first("X-WR-CALNAME")?.textValue }.first,
+            productID: calendars.first?.first("PRODID")?.value,
+            events: events
+        )
+    }
+
+    private static func dateValues(_ property: ICSProperty, normalizer: inout TimeZoneNormalizer) -> [ICSDateValue] {
+        let zone = property.parameters["TZID"].map { normalizer.ref(for: $0) }
+        let valueType = property.parameters["VALUE"]?.uppercased()
+        return property.value.split(separator: ",").compactMap { item in
+            // RDATE;VALUE=PERIOD:start/end — only the start matters here.
+            let text = valueType == "PERIOD" ? item.split(separator: "/").first ?? item : item
+            return ICSDateValue.parse(text, zone: zone, forceDate: valueType == "DATE")
+        }
+    }
+
+    private static func event(from component: ICSComponent, normalizer: inout TimeZoneNormalizer) -> ICSEvent? {
+        guard let startProperty = component.first("DTSTART"),
+              let start = dateValues(startProperty, normalizer: &normalizer).first
+        else { return nil }
+
+        let summary = component.first("SUMMARY")?.textValue
+        let uid = component.first("UID")?.value.trimmingCharacters(in: .whitespaces)
+        var event = ICSEvent(uid: uid.flatMap { $0.isEmpty ? nil : $0 } ?? "generated-\(summary ?? "")-\(start)", start: start)
+        event.summary = summary
+        event.notes = component.first("DESCRIPTION")?.textValue
+        event.location = component.first("LOCATION")?.textValue
+        event.url = component.first("URL")?.value
+
+        if let endProperty = component.first("DTEND") {
+            event.end = dateValues(endProperty, normalizer: &normalizer).first
+        } else if let duration = component.first("DURATION") {
+            event.duration = ICSDuration(icsValue: duration.value)
+        }
+
+        event.recurrenceRules = component.all("RRULE").compactMap { RecurrenceRule(icsValue: $0.value) }
+        event.recurrenceDates = component.all("RDATE").flatMap { dateValues($0, normalizer: &normalizer) }
+        event.exceptionDates = component.all("EXDATE").flatMap { dateValues($0, normalizer: &normalizer) }
+        if let recurrenceID = component.first("RECURRENCE-ID") {
+            event.recurrenceID = dateValues(recurrenceID, normalizer: &normalizer).first
+        }
+
+        switch component.first("STATUS")?.value.trimmingCharacters(in: .whitespaces).uppercased() {
+        case "CANCELLED": event.status = .cancelled
+        case "TENTATIVE": event.status = .tentative
+        default: event.status = .confirmed
+        }
+        event.isTransparent = component.first("TRANSP")?.value.trimmingCharacters(in: .whitespaces).uppercased() == "TRANSPARENT"
+        event.sequence = component.first("SEQUENCE").flatMap { Int($0.value.trimmingCharacters(in: .whitespaces)) } ?? 0
+        return event
+    }
+}

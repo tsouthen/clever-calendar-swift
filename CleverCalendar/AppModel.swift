@@ -7,7 +7,9 @@ import Observation
 final class AppModel {
     /// The date the views are centred on; driven by the sidebar date picker and navigation buttons.
     var selectedDate: Date = .now
-    var viewMode: CalendarViewMode = .week
+    // Agenda until the time-grid views arrive in M4.
+    var viewMode: CalendarViewMode = .agenda
+    var isAddingCalendar = false
 
     var visibleInterval: DateInterval {
         viewMode.visibleInterval(containing: selectedDate)

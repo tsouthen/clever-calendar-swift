@@ -24,7 +24,7 @@ public struct EventOccurrence: Identifiable, Hashable, Sendable {
 /// Time handling (see docs/plan-v1.md):
 /// - Recurrences are expanded on the wall clock of DTSTART's zone, so a 9:00 meeting stays at
 ///   9:00 across DST changes.
-/// - Floating times and unrecognised TZIDs use `localTimeZone`.
+/// - Floating times use `localTimeZone` (TZIDs are resolved at parse time; see `TimeZoneNormalizer`).
 /// - A recurring event whose DTSTART is in UTC is expanded on the local wall clock.
 public enum EventExpander {
     public static func occurrences(

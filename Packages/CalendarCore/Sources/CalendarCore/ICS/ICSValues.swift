@@ -4,7 +4,7 @@ import Foundation
 public enum ICSTimeZoneRef: Hashable, Codable, Sendable {
     /// Ends in `Z`.
     case utc
-    /// No `TZID`, or a `TZID` Foundation doesn't recognise (e.g. Windows zone names). Read as
+    /// No `TZID`, or a `TZID` that is neither IANA, a Windows name, nor defined by a VTIMEZONE. Read as
     /// the user's local time.
     case floating
     /// A `TZID` Foundation recognises, normalised to its IANA identifier.
@@ -98,30 +98,68 @@ public struct ICSDuration: Hashable, Codable, Sendable {
 }
 
 /// Maps `TZID` parameter values to IANA identifiers, caching the (slow) lookups.
+///
+/// Resolution order:
+/// 1. An IANA name (optionally behind a path prefix such as `/mozilla.org/…/America/New_York`).
+/// 2. A Windows zone name, as Outlook/Exchange and Kopano write them, via the CLDR table.
+///    Preferred over the file's VTIMEZONE: Windows rules can't express changes like B.C.'s
+///    move to permanent daylight time, so Outlook's VTIMEZONE for it is only right for one year.
+/// 3. The file's VTIMEZONE rules, matched to an IANA zone that behaves the same way.
+/// 4. Otherwise floating (read as the user's local time).
 struct TimeZoneNormalizer {
     private var cache: [String: ICSTimeZoneRef] = [:]
+    private let definitions: [String: ICSComponent]
+    private let referenceDate: Date
+    private let preferredZone: TimeZone
+
+    /// - Parameters:
+    ///   - definitions: VTIMEZONE components keyed by their TZID.
+    ///   - referenceDate: which year VTIMEZONE rules are matched against.
+    ///   - preferredZone: tried first when matching VTIMEZONE rules, so an ambiguous match
+    ///     (many zones share US rules) lands on the user's own zone when it fits.
+    init(definitions: [String: ICSComponent] = [:], referenceDate: Date = .now, preferredZone: TimeZone = .current) {
+        self.definitions = definitions
+        self.referenceDate = referenceDate
+        self.preferredZone = preferredZone
+    }
+
+    static func trim(_ tzid: String) -> String {
+        tzid.trimmingCharacters(in: CharacterSet(charactersIn: "\"").union(.whitespaces))
+    }
 
     mutating func ref(for tzid: String) -> ICSTimeZoneRef {
-        let trimmed = tzid.trimmingCharacters(in: CharacterSet(charactersIn: "\" ").union(.whitespaces))
+        let trimmed = Self.trim(tzid)
         if let cached = cache[trimmed] { return cached }
-        var result = ICSTimeZoneRef.floating
-        if TimeZone(identifier: trimmed) != nil {
-            result = .identifier(trimmed)
-        } else {
-            // Some producers prefix the IANA name with a path, e.g.
-            // "/mozilla.org/20050126_1/America/New_York" or "/citadel.org/20190914_1/Europe/Paris".
-            let parts = trimmed.split(separator: "/")
-            if parts.count > 1 {
-                for start in 1..<parts.count {
-                    let candidate = parts[start...].joined(separator: "/")
-                    if candidate.contains("/"), TimeZone(identifier: candidate) != nil {
-                        result = .identifier(candidate)
-                        break
-                    }
+        let result = resolve(trimmed)
+        cache[trimmed] = result
+        return result
+    }
+
+    private func resolve(_ tzid: String) -> ICSTimeZoneRef {
+        if TimeZone(identifier: tzid) != nil {
+            return .identifier(tzid)
+        }
+        let parts = tzid.split(separator: "/")
+        if parts.count > 1 {
+            for start in 1..<parts.count {
+                let candidate = parts[start...].joined(separator: "/")
+                if candidate.contains("/"), TimeZone(identifier: candidate) != nil {
+                    return .identifier(candidate)
                 }
             }
         }
-        cache[trimmed] = result
-        return result
+        if let iana = windowsTimeZoneIdentifiers[tzid], TimeZone(identifier: iana) != nil {
+            return .identifier(iana)
+        }
+        if let component = definitions[tzid], let definition = VTimeZoneDefinition(component) {
+            var candidates = [preferredZone.identifier]
+            candidates += Set(windowsTimeZoneIdentifiers.values).sorted()
+            candidates += TimeZone.knownTimeZoneIdentifiers.sorted()
+            let year = LocalDateTime(referenceDate, in: preferredZone).date.year
+            if let identifier = definition.equivalentZoneIdentifier(year: year, reference: referenceDate, candidates: candidates) {
+                return .identifier(identifier)
+            }
+        }
+        return .floating
     }
 }

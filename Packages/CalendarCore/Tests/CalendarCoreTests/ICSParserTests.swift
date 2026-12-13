@@ -70,7 +70,8 @@ struct ICSParserTests {
         #expect(normalizer.ref(for: "America/Los_Angeles") == .identifier("America/Los_Angeles"))
         #expect(normalizer.ref(for: "\"Europe/Paris\"") == .identifier("Europe/Paris"))
         #expect(normalizer.ref(for: "/mozilla.org/20050126_1/America/New_York") == .identifier("America/New_York"))
-        #expect(normalizer.ref(for: "W. Europe Standard Time") == .floating)
+        #expect(normalizer.ref(for: "W. Europe Standard Time") == .identifier("Europe/Berlin"))
+        #expect(normalizer.ref(for: "British Columbia Standard Time") == .identifier("America/Vancouver"))
         #expect(normalizer.ref(for: "(UTC+01:00) Amsterdam, Berlin, Bern") == .floating)
     }
 

@@ -53,21 +53,33 @@ public enum ICSParseError: Error, Equatable {
 public enum ICSParser {
     /// Parses iCalendar text. Lenient about malformed content: events without a usable DTSTART
     /// are skipped rather than failing the whole calendar.
-    public static func parse(_ text: String) throws -> ICSCalendar {
-        try parse(components: ICSReader.components(from: text))
+    ///
+    /// - Parameters:
+    ///   - now: the year custom VTIMEZONE rules are matched against.
+    ///   - localTimeZone: preferred when matching custom VTIMEZONE rules to an IANA zone.
+    public static func parse(_ text: String, now: Date = .now, localTimeZone: TimeZone = .current) throws -> ICSCalendar {
+        try parse(components: ICSReader.components(from: text), now: now, localTimeZone: localTimeZone)
     }
 
     /// Parses raw UTF-8 bytes as downloaded. Prefer this over decoding to `String` first:
     /// line folds can split multi-byte characters, which only rejoin correctly as bytes.
-    public static func parse(_ data: Data) throws -> ICSCalendar {
-        try parse(components: ICSReader.components(fromBytes: data))
+    public static func parse(_ data: Data, now: Date = .now, localTimeZone: TimeZone = .current) throws -> ICSCalendar {
+        try parse(components: ICSReader.components(fromBytes: data), now: now, localTimeZone: localTimeZone)
     }
 
-    private static func parse(components: [ICSComponent]) throws -> ICSCalendar {
+    private static func parse(components: [ICSComponent], now: Date, localTimeZone: TimeZone) throws -> ICSCalendar {
         let calendars = components.filter { $0.name == "VCALENDAR" }
         guard !calendars.isEmpty else { throw ICSParseError.notICalendar }
 
-        var normalizer = TimeZoneNormalizer()
+        var definitions: [String: ICSComponent] = [:]
+        for calendar in calendars {
+            for component in calendar.children where component.name == "VTIMEZONE" {
+                if let tzid = component.first("TZID")?.value {
+                    definitions[TimeZoneNormalizer.trim(tzid)] = component
+                }
+            }
+        }
+        var normalizer = TimeZoneNormalizer(definitions: definitions, referenceDate: now, preferredZone: localTimeZone)
         var events: [ICSEvent] = []
         for calendar in calendars {
             for component in calendar.children where component.name == "VEVENT" {

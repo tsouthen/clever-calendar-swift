@@ -95,28 +95,35 @@ struct EventExpanderTests {
         #expect(starts(found) == ["20261026T0900", "20261102T0900"])
     }
 
-    @Test func unknownWindowsZoneIsTreatedAsLocal() throws {
+    @Test func kopanoWindowsZoneNameMapsToIANA() throws {
         let ics = """
         BEGIN:VCALENDAR\r
         PRODID:-//Kopano//kopano-ical//EN\r
         BEGIN:VTIMEZONE\r
-        TZID:Pacific Standard Time\r
+        TZID:Eastern Standard Time\r
         BEGIN:STANDARD\r
         DTSTART:16011104T020000\r
-        TZOFFSETFROM:-0700\r
-        TZOFFSETTO:-0800\r
+        TZOFFSETFROM:-0400\r
+        TZOFFSETTO:-0500\r
         END:STANDARD\r
         END:VTIMEZONE\r
         BEGIN:VEVENT\r
         UID:k\r
-        DTSTART;TZID=Pacific Standard Time:20261214T093000\r
-        DTEND;TZID=Pacific Standard Time:20261214T100000\r
+        DTSTART;TZID=Eastern Standard Time:20261214T093000\r
+        DTEND;TZID=Eastern Standard Time:20261214T100000\r
         END:VEVENT\r
         END:VCALENDAR\r
         """
         let found = try occurrences(ics, from: "20261201", to: "20270101", zone: zone)
+        #expect(starts(found) == ["20261214T0630"])
+        #expect(found.map { stamp($0.end, zone) } == ["20261214T0700"])
+    }
+
+    @Test func unknownZoneWithoutDefinitionIsTreatedAsLocal() throws {
+        let found = try occurrences(
+            calendar("UID:u\r\nDTSTART;TZID=Somewhere Odd:20261214T093000"),
+            from: "20261201", to: "20270101", zone: zone)
         #expect(starts(found) == ["20261214T0930"])
-        #expect(found.map { stamp($0.end, zone) } == ["20261214T1000"])
     }
 
     @Test func includesEventsOverlappingTheRangeStart() throws {

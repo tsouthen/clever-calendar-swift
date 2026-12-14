@@ -12,6 +12,9 @@
 #   DEVELOPER_ID_IDENTITY  e.g. "Developer ID Application: Your Name (TEAMID)"
 #   NOTARY_PROFILE         a `xcrun notarytool store-credentials` keychain profile name
 #
+# Instead of exporting those, put them in scripts/release.local.env (gitignored); see
+# scripts/release.env.example.
+#
 # One-time setup: the Sparkle EdDSA signing key must be in your login keychain under the
 # account "clevercalendar" (generate_keys --account clevercalendar). Its public half is
 # SUPublicEDKey in project.yml. Losing the private key means existing installs can't update.
@@ -31,6 +34,8 @@ SPARKLE_ACCOUNT="clevercalendar"
 
 cd "$(dirname "$0")/.."
 ROOT="$PWD"
+# shellcheck disable=SC1091
+[[ -f scripts/release.local.env ]] && source scripts/release.local.env
 OUT="$ROOT/build/release"
 DERIVED="$ROOT/build/DerivedData"
 DMG="$OUT/CleverCalendar-$VERSION.dmg"

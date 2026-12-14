@@ -71,6 +71,9 @@ The working tree must be clean and pushed. One-time setup:
   NOTARY_PROFILE=<profile> scripts/release.sh 0.2.0
   ```
 
+  To avoid typing those each time, copy `scripts/release.env.example` to
+  `scripts/release.local.env` (gitignored) and fill it in; the script reads it automatically.
+
 ## Layout
 
 - `CleverCalendar/`: the SwiftUI app

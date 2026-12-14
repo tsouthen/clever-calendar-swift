@@ -146,8 +146,10 @@ public enum ICSParser {
         }
         event.isTransparent = component.first("TRANSP")?.value.trimmingCharacters(in: .whitespaces).uppercased() == "TRANSPARENT"
         event.sequence = component.first("SEQUENCE").flatMap { Int($0.value.trimmingCharacters(in: .whitespaces)) } ?? 0
+        // Google's feeds tag events with "http://schemas.google.com/g/2005#event", a kind
+        // marker from its old API; URLs are never meaningful categories, so they're dropped.
         for property in component.all("CATEGORIES") {
-            for name in property.listValues where !event.categories.contains(name) {
+            for name in property.listValues where !name.contains("://") && !event.categories.contains(name) {
                 event.categories.append(name)
             }
         }

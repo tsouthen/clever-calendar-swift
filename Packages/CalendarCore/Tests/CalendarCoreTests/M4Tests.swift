@@ -15,6 +15,18 @@ struct CategoryTests {
         #expect(event.categories == ["LC Mtgs", "Blue", "Team, Leads"])
     }
 
+    @Test func dropsURLCategoriesFromGoogleFeeds() throws {
+        let ics = calendar("""
+        UID:1
+        SUMMARY:Lunch
+        DTSTART:20261215T180000Z
+        CATEGORIES:http://schemas.google.com/g/2005#event
+        CATEGORIES:Personal
+        """)
+        let event = try #require(try ICSParser.parse(ics).events.first)
+        #expect(event.categories == ["Personal"])
+    }
+
     @Test func occurrencesCarryCategories() throws {
         let ics = calendar("""
         UID:1

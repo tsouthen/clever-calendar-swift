@@ -26,6 +26,7 @@ struct SidebarView: View {
                         Button("Remove…", role: .destructive) { removingID = source.id }
                     }
                 }
+                .onMove { library.move(fromOffsets: $0, toOffset: $1) }
             }
         }
         .overlay {

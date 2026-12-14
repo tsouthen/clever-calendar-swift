@@ -16,9 +16,12 @@ public enum CalendarViewMode: String, CaseIterable, Codable, Sendable, Identifia
     /// The span of time this mode shows for the given date.
     ///
     /// - Week follows the calendar's `firstWeekday` (the user's locale).
-    /// - Work week is Monday–Friday within that same week, so it always lines up with week view.
+    /// - Work week is five days from `workWeekStart` (Foundation numbering, 1 = Sunday … 7 =
+    ///   Saturday), placed to line up with that same week: it starts on that weekday within the
+    ///   week, or the one just before the week when that day falls in the week's last two days
+    ///   (e.g. a Sunday start in a Monday-first week), so most of it overlaps week view.
     /// - Month is the calendar month (the month grid pads to whole weeks separately).
-    public func visibleInterval(containing date: Date, calendar: Calendar = .current) -> DateInterval {
+    public func visibleInterval(containing date: Date, calendar: Calendar = .current, workWeekStart: Int = 2) -> DateInterval {
         let startOfDay = calendar.startOfDay(for: date)
         switch self {
         case .agenda:
@@ -29,8 +32,9 @@ public enum CalendarViewMode: String, CaseIterable, Codable, Sendable, Identifia
             return calendar.dateInterval(of: .weekOfYear, for: date)!
         case .workWeek:
             let week = calendar.dateInterval(of: .weekOfYear, for: date)!
-            let monday = Self.monday(in: week, calendar: calendar)
-            return DateInterval(start: monday, end: calendar.date(byAdding: .day, value: 5, to: monday)!)
+            let offset = (workWeekStart - calendar.component(.weekday, from: week.start) + 7) % 7
+            let start = calendar.date(byAdding: .day, value: offset >= 5 ? offset - 7 : offset, to: week.start)!
+            return DateInterval(start: start, end: calendar.date(byAdding: .day, value: 5, to: start)!)
         case .month:
             return calendar.dateInterval(of: .month, for: date)!
         }
@@ -71,12 +75,11 @@ public enum CalendarViewMode: String, CaseIterable, Codable, Sendable, Identifia
         return days
     }
 
-    private static func monday(in week: DateInterval, calendar: Calendar) -> Date {
-        var day = week.start
-        // Weekday 2 is Monday in Foundation's numbering (1 = Sunday).
-        while calendar.component(.weekday, from: day) != 2 {
-            day = calendar.date(byAdding: .day, value: 1, to: day)!
-        }
-        return day
+    /// The locale's usual first working day: the day after its weekend (Monday where the
+    /// weekend is Saturday–Sunday, Sunday where it's Friday–Saturday). Monday if the calendar
+    /// knows no weekend.
+    public static func defaultWorkWeekStart(calendar: Calendar = .current, now: Date = .now) -> Int {
+        guard let weekend = calendar.nextWeekend(startingAfter: now) else { return 2 }
+        return calendar.component(.weekday, from: weekend.end)
     }
 }

@@ -217,6 +217,13 @@ final class CalendarLibrary {
         revision += 1
     }
 
+    /// Reorders calendars (sidebar and Settings); the order is saved with them.
+    func move(fromOffsets offsets: IndexSet, toOffset destination: Int) {
+        sources.moveElements(fromOffsets: offsets, toOffset: destination)
+        saveSources()
+        revision += 1
+    }
+
     func remove(_ id: UUID) {
         guard let source = source(id) else { return }
         sources.removeAll { $0.id == id }

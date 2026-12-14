@@ -44,6 +44,24 @@ struct CalendarViewModeTests {
         #expect(interval.start == date(2026, 12, 7, hour: 0, in: cal))
     }
 
+    @Test(arguments: [1, 2])
+    func workWeekCanStartOnSunday(firstWeekday: Int) {
+        let cal = calendar(firstWeekday: firstWeekday)
+        // Wednesday 16 Dec 2026. Sunday-first week 13–19 Dec: Sun 13–Thu 17. Monday-first week
+        // 14–20 Dec ends on Sunday 20, so the work week starts the Sunday before: 13–17 Dec.
+        let interval = CalendarViewMode.workWeek.visibleInterval(containing: date(2026, 12, 16, in: cal), calendar: cal, workWeekStart: 1)
+        #expect(interval.start == date(2026, 12, 13, hour: 0, in: cal))
+        #expect(interval.end == date(2026, 12, 18, hour: 0, in: cal))
+    }
+
+    @Test func defaultWorkWeekStartFollowsTheLocaleWeekend() {
+        var cal = calendar(firstWeekday: 1)
+        cal.locale = Locale(identifier: "en_CA")
+        #expect(CalendarViewMode.defaultWorkWeekStart(calendar: cal) == 2)
+        cal.locale = Locale(identifier: "he_IL")
+        #expect(CalendarViewMode.defaultWorkWeekStart(calendar: cal) == 1)
+    }
+
     @Test func weekCrossingDSTStartsOnLocaleFirstDay() {
         let cal = calendar(firstWeekday: 1)
         // DST ends Sunday 1 Nov 2026 in Los Angeles.

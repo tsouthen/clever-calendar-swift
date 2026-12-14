@@ -11,6 +11,12 @@ final class AppModel {
     var viewMode: CalendarViewMode = CalendarViewMode(rawValue: UserDefaults.standard.string(forKey: "viewMode") ?? "") ?? .week {
         didSet { UserDefaults.standard.set(viewMode.rawValue, forKey: "viewMode") }
     }
+    /// First day of the work week (1 = Sunday … 7 = Saturday). Defaults to the locale's first
+    /// working day until the user picks one in Settings.
+    var workWeekStart: Int = UserDefaults.standard.object(forKey: "workWeekStart") as? Int
+        ?? CalendarViewMode.defaultWorkWeekStart() {
+        didSet { UserDefaults.standard.set(workWeekStart, forKey: "workWeekStart") }
+    }
     var isAddingCalendar = false
     /// Toggled by View > Show/Hide Sidebar (⌘B) and the toolbar's sidebar button.
     var isSidebarVisible = true
@@ -22,7 +28,7 @@ final class AppModel {
     }
 
     var visibleInterval: DateInterval {
-        viewMode.visibleInterval(containing: selectedDate)
+        viewMode.visibleInterval(containing: selectedDate, workWeekStart: workWeekStart)
     }
 
     func goToToday() {

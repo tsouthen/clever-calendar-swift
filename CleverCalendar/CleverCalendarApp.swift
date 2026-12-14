@@ -57,7 +57,7 @@ struct CleverCalendarApp: App {
         }
 
         Settings {
-            SettingsView(library: library)
+            SettingsView(model: model, library: library)
         }
     }
 }

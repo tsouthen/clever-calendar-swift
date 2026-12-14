@@ -15,3 +15,15 @@ DerivedData/
 # Local secrets / test credentials (never commit)
 *.local.*
 Secrets/
+
+# Xcode user state
+xcuserdata/
+*.xcuserstate
+
+# Signing material and env files
+.env
+.env.*
+*.p12
+*.cer
+*.mobileprovision
+*.provisionprofile

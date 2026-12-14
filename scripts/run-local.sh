@@ -5,15 +5,22 @@
 #   --logs   run the executable in this terminal so its output shows here (Ctrl-C to quit)
 #
 # This copy shares the installed app's bundle ID, so it uses the same calendars, settings and
-# keychain items. Quit the installed app first; don't run both at once.
+# keychain items. A previous copy started by this script is quit automatically; if the installed
+# app is running instead, the script stops (don't run both at once).
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 APP="build/DerivedData/Build/Products/Debug/Clever Calendar.app"
 
+LOCAL_EXE="$PWD/$APP/Contents/MacOS/Clever Calendar"
 if pgrep -x "Clever Calendar" >/dev/null; then
-  echo "Clever Calendar is already running; quit it first." >&2
-  exit 1
+  if pgrep -xf "$LOCAL_EXE" >/dev/null; then
+    pkill -xf "$LOCAL_EXE"
+    sleep 1
+  else
+    echo "The installed Clever Calendar is running; quit it first." >&2
+    exit 1
+  fi
 fi
 
 xcodegen generate >/dev/null

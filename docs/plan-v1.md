@@ -72,6 +72,7 @@ Background and protocol research: [unified-calendar-handoff.md](unified-calendar
 | M3 | CalDAV + Kopano: discovery, calendar picker, ETag sync, Kopano detection and quirks | Opus, **High** |
 | M4 | Views: day / week / work-week time grid, month grid, agenda; date picker linked; ⌘1–5, ⌘T | Opus, Medium |
 | M5 | Refresh and polish: periodic + on-wake + manual refresh, per-calendar error status, event detail popover | Sonnet, Medium |
+| M6 | iCloud sync of calendars and settings (post-v1, ideally designed with the iOS app and App Group move) | Opus, **High** |
 
 ## Refresh (M5)
 
@@ -79,6 +80,26 @@ Background and protocol research: [unified-calendar-handoff.md](unified-calendar
   is offline; automatic refreshes skip calendars synced in the last minute. ⌘R refreshes all.
 - Network failures show as "offline" (saved events stay visible); other failures as a warning
   with the server's message. Hovering a calendar shows when it was last updated.
+
+## iCloud sync (M6, post-v1)
+
+Goal: add a calendar (URL, or CalDAV server and password) once and have it on every Mac (later
+iOS) signed in to the same Apple Account.
+
+- **Settings and the calendar list** (names, colors, order, visibility, CalDAV server and user
+  name, work-week start) are small: sync with `NSUbiquitousKeyValueStore` or CloudKit. Needs merge
+  rules for edits and deletions made on two devices.
+- **Secrets** (subscription URLs, CalDAV passwords) sync only through **iCloud Keychain**
+  (`kSecAttrSynchronizable`): end-to-end encrypted, no server of ours. Never put them in iCloud
+  Drive or the key-value store, even encrypted by us.
+- **Cost:** synchronizable items need the data-protection keychain, not the file-based one the app
+  uses today. That means: an App ID with iCloud and keychain-sharing capabilities; an embedded
+  provisioning profile (restricted entitlements, even for Developer ID); `scripts/release.sh`
+  embedding the profile and keeping entitlements when it re-signs (Sparkle helpers included);
+  and migrating existing keychain items so current installs don't lose passwords.
+- **Sequencing:** design together with the App Group container move planned for widgets and the
+  iOS app, rather than twice.
+- **Cheaper first step if wanted sooner:** an Export / Import settings file that omits secrets.
 
 ## Known limitations after v1
 

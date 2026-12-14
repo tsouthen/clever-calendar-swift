@@ -18,7 +18,8 @@ several sources into one view and works in any time zone.
 
 ## Requirements
 
-- macOS 26 or later
+- macOS 15 (Sequoia) or later, Apple Silicon or Intel (universal build)
+- Xcode 26 to build
 - Xcode with Swift 6.2
 - [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`)
 

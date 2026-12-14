@@ -23,7 +23,7 @@ struct CalendarDetailView: View {
                 ToolbarItem(placement: .navigation) {
                     DateTitleButton(title: model.viewMode.headerTitle(for: interval), selection: $model.selectedDate)
                 }
-                .sharedBackgroundVisibility(.hidden)
+                .hidingSharedBackground()
                 ToolbarItem(placement: .principal) {
                     Picker("View", selection: $model.viewMode) {
                         ForEach(CalendarViewMode.allCases) { mode in
@@ -118,6 +118,19 @@ private struct RefreshButton: View {
         } else {
             Button("Refresh All", systemImage: "arrow.clockwise", action: action)
                 .help("Refresh all calendars (⌘R)")
+        }
+    }
+}
+
+extension ToolbarContent {
+    /// Removes the shared glass capsule macOS 26 draws around toolbar items. Earlier systems
+    /// have no such background.
+    @ToolbarContentBuilder
+    func hidingSharedBackground() -> some ToolbarContent {
+        if #available(macOS 26, *) {
+            self.sharedBackgroundVisibility(.hidden)
+        } else {
+            self
         }
     }
 }

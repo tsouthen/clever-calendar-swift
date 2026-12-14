@@ -3,7 +3,7 @@ name: CleverCalendar
 options:
   bundleIdPrefix: com.listotechnologies
   deploymentTarget:
-    macOS: "26.0"
+    macOS: "15.0"
   createIntermediateGroups: true
   developmentLanguage: en
 

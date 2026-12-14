@@ -5,7 +5,7 @@ Background and protocol research: [unified-calendar-handoff.md](unified-calendar
 
 ## v1 scope
 
-- macOS only for now (minimum macOS 26). iOS, menu bar extra and widgets come later.
+- macOS only for now (minimum macOS 15, universal Intel + Apple Silicon). iOS, menu bar extra and widgets come later.
 - Read-only. No editing, no notifications.
 - Calendars, any number of each:
   - **Subscribed calendars** via an iCal (`.ics`) URL: Google's secret address, Outlook /

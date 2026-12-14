@@ -113,6 +113,13 @@ cat > "$OUT/appcast.xml" <<XML
 XML
 
 if (( PUBLISH )); then
+  # Record the version in project.yml so Xcode builds match, then tag that commit. Done after
+  # the build succeeds so a failed build leaves nothing behind.
+  if ! grep -q "MARKETING_VERSION: \"$VERSION\"" project.yml; then
+    sed -i '' -E "s/(MARKETING_VERSION: )\"[^\"]*\"/\1\"$VERSION\"/" project.yml
+    git commit -q -am "Release $VERSION"
+    git push -q origin HEAD:main
+  fi
   echo "==> Publishing $TAG"
   gh release create "$TAG" "$DMG" "$OUT/appcast.xml" --repo "$REPO" --target main \
     --title "$APP_NAME $VERSION" --generate-notes

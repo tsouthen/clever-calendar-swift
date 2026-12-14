@@ -7,7 +7,7 @@ struct ContentView: View {
     var body: some View {
         NavigationSplitView {
             SidebarView(model: model, library: library)
-                .navigationSplitViewColumnWidth(min: 240, ideal: 260, max: 320)
+                .navigationSplitViewColumnWidth(min: 220, ideal: 260, max: 420)
         } detail: {
             CalendarDetailView(model: model, library: library)
         }

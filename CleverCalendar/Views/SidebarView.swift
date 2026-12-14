@@ -40,15 +40,9 @@ struct SidebarView: View {
             }
         }
         .safeAreaInset(edge: .top) {
-            HStack {
-                Spacer(minLength: 0)
-                DatePicker("Date", selection: $model.selectedDate, displayedComponents: .date)
-                    .datePickerStyle(.graphical)
-                    .labelsHidden()
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, 12)
-            .padding(.top, 8)
+            MonthPicker(selection: $model.selectedDate)
+                .padding(.horizontal, 12)
+                .padding(.top, 8)
         }
         .toolbar {
             ToolbarItem {

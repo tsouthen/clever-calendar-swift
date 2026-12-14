@@ -6,12 +6,14 @@ struct CleverCalendarApp: App {
     @State private var model = AppModel()
     @State private var library = CalendarLibrary.live()
     @State private var scheduler: RefreshScheduler?
+    @State private var dockIcon = DockIcon()
 
     var body: some Scene {
         Window("Clever Calendar", id: "main") {
             ContentView(model: model, library: library)
                 .frame(minWidth: 800, minHeight: 500)
                 .task {
+                    dockIcon.start()
                     library.load()
                     let scheduler = RefreshScheduler(library: library)
                     scheduler.start()

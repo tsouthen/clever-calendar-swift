@@ -7,6 +7,7 @@ struct CleverCalendarApp: App {
     @State private var library = CalendarLibrary.live()
     @State private var scheduler: RefreshScheduler?
     @State private var dockIcon = DockIcon()
+    @State private var updater = Updater()
 
     var body: some Scene {
         Window("Clever Calendar", id: "main") {
@@ -50,6 +51,9 @@ struct CleverCalendarApp: App {
                 }
                 .keyboardShortcut("b")
             }
+            CommandGroup(after: .appInfo) {
+                Button("Check for Updates…") { updater.checkForUpdates() }
+            }
             CommandMenu("Calendar") {
                 Button("Refresh All") { Task { await library.refreshAll() } }
                     .keyboardShortcut("r")
@@ -57,7 +61,7 @@ struct CleverCalendarApp: App {
         }
 
         Settings {
-            SettingsView(model: model, library: library)
+            SettingsView(model: model, library: library, updater: updater)
         }
     }
 }

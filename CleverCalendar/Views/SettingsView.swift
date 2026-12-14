@@ -4,11 +4,12 @@ import SwiftUI
 struct SettingsView: View {
     @Bindable var model: AppModel
     let library: CalendarLibrary
+    let updater: Updater
 
     var body: some View {
         TabView {
             Tab("General", systemImage: "gearshape") {
-                GeneralSettingsView(model: model)
+                GeneralSettingsView(model: model, updater: updater)
             }
             Tab("Calendars", systemImage: "calendar") {
                 CalendarSettingsView(library: library)
@@ -23,6 +24,8 @@ struct SettingsView: View {
 
 private struct GeneralSettingsView: View {
     @Bindable var model: AppModel
+    let updater: Updater
+    @State private var checksAutomatically = false
     @Environment(\.calendar) private var calendar
 
     var body: some View {
@@ -37,8 +40,14 @@ private struct GeneralSettingsView: View {
             Text("Work week view shows five days from this day.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
+            Section("Updates") {
+                Toggle("Check for updates automatically", isOn: $checksAutomatically)
+                    .onChange(of: checksAutomatically) { updater.automaticallyChecks = checksAutomatically }
+                Button("Check Now") { updater.checkForUpdates() }
+            }
         }
         .formStyle(.grouped)
+        .onAppear { checksAutomatically = updater.automaticallyChecks }
     }
 }
 

@@ -16,6 +16,9 @@ settings:
 packages:
   CalendarCore:
     path: Packages/CalendarCore
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    from: 2.8.0
 
 targets:
   CleverCalendar:
@@ -31,11 +34,25 @@ targets:
         buildPhase: resources
     dependencies:
       - package: CalendarCore
+      - package: Sparkle
+    # Merged with the keys Xcode generates (GENERATE_INFOPLIST_FILE). Sparkle's keys have no
+    # INFOPLIST_KEY_ build-setting form, so they live here. Releases come from scripts/release.sh.
+    info:
+      path: CleverCalendar/Info.plist
+      properties:
+        SUFeedURL: https://github.com/tsouthen/clever-calendar-swift/releases/latest/download/appcast.xml
+        SUPublicEDKey: vQ/SdRqet1uoSRbMnENg+TBe8fAOxx7z5nPplQX0qX4=
+        SUEnableInstallerLauncherService: true
     entitlements:
       path: CleverCalendar/CleverCalendar.entitlements
       properties:
         com.apple.security.app-sandbox: true
         com.apple.security.network.client: true
+        # Sparkle's installer runs as a separate XPC service; a sandboxed app must be allowed to
+        # look it up (names are the bundle ID + -spks / -spki).
+        com.apple.security.temporary-exception.mach-lookup.global-name:
+          - com.listotechnologies.clevercalendar-spks
+          - com.listotechnologies.clevercalendar-spki
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.listotechnologies.clevercalendar

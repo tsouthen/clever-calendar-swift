@@ -125,7 +125,7 @@ struct EventDetailView: View {
 
             if let location = event.location, !location.isEmpty {
                 Label {
-                    Text(Self.linkified(location)).textSelection(.enabled)
+                    LinkedText(text: location, style: .body)
                 } icon: {
                     Image(systemName: "mappin.and.ellipse")
                 }
@@ -154,6 +154,7 @@ struct EventDetailView: View {
 
             if let urlText = event.url, let url = URL(string: urlText), url.scheme?.hasPrefix("http") == true {
                 Link(urlText, destination: url)
+                    .pointerStyle(.link)
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
@@ -161,9 +162,7 @@ struct EventDetailView: View {
             if let notes = event.notes?.trimmingCharacters(in: .whitespacesAndNewlines), !notes.isEmpty {
                 Divider()
                 ScrollView {
-                    Text(Self.linkified(notes))
-                        .font(.callout)
-                        .textSelection(.enabled)
+                    LinkedText(text: notes, style: .callout)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .frame(maxHeight: 200)
@@ -186,20 +185,6 @@ struct EventDetailView: View {
         }
         return (event.start..<event.end).formatted(.interval.weekday(.wide).month(.wide).day().hour().minute())
     }
-
-    /// Makes web addresses in plain text clickable (meeting links in locations and notes).
-    static func linkified(_ text: String) -> AttributedString {
-        var result = AttributedString(text)
-        guard let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue) else { return result }
-        for match in detector.matches(in: text, range: NSRange(text.startIndex..., in: text)) {
-            guard let url = match.url, let range = Range(match.range, in: text),
-                  let lower = AttributedString.Index(range.lowerBound, within: result),
-                  let upper = AttributedString.Index(range.upperBound, within: result)
-            else { continue }
-            result[lower..<upper].link = url
-        }
-        return result
-    }
 }
 
 struct CategoryTag: View {
@@ -217,5 +202,51 @@ struct CategoryTag: View {
         .padding(.horizontal, 6)
         .padding(.vertical, 2)
         .background(.quaternary, in: .capsule)
+    }
+}
+
+/// Selectable text whose web addresses are clickable. SwiftUI's `Text` with `.textSelection`
+/// keeps the I-beam cursor over links, so this uses a read-only `NSTextView`, which shows the
+/// pointing hand and still allows selecting and copying.
+struct LinkedText: NSViewRepresentable {
+    let text: String
+    let style: NSFont.TextStyle
+
+    func makeNSView(context: Context) -> NSTextView {
+        let view = NSTextView()
+        view.isEditable = false
+        view.isSelectable = true
+        view.drawsBackground = false
+        view.textContainerInset = .zero
+        view.textContainer?.lineFragmentPadding = 0
+        view.textContainer?.widthTracksTextView = true
+        view.isVerticallyResizable = false
+        view.isHorizontallyResizable = false
+        return view
+    }
+
+    func updateNSView(_ view: NSTextView, context: Context) {
+        view.textStorage?.setAttributedString(attributedText)
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSTextView, context: Context) -> CGSize? {
+        let width = proposal.width ?? 300
+        let bounds = attributedText.boundingRect(
+            with: CGSize(width: width, height: .greatestFiniteMagnitude),
+            options: [.usesLineFragmentOrigin, .usesFontLeading]
+        )
+        return CGSize(width: width, height: ceil(bounds.height))
+    }
+
+    private var attributedText: NSAttributedString {
+        let result = NSMutableAttributedString(string: text, attributes: [
+            .font: NSFont.preferredFont(forTextStyle: style),
+            .foregroundColor: NSColor.labelColor,
+        ])
+        guard let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue) else { return result }
+        for match in detector.matches(in: text, range: NSRange(location: 0, length: (text as NSString).length)) {
+            if let url = match.url { result.addAttribute(.link, value: url, range: match.range) }
+        }
+        return result
     }
 }

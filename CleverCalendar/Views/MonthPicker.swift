@@ -29,6 +29,8 @@ struct MonthPicker: View {
             }
             .labelStyle(.iconOnly)
             .buttonStyle(.borderless)
+            // Otherwise the popover focuses ‹ on opening and draws a ring around it.
+            .focusable(false)
             .padding(.bottom, 2)
 
             Grid(horizontalSpacing: 0, verticalSpacing: 2) {
@@ -57,6 +59,8 @@ struct MonthPicker: View {
                 }
             }
         }
+        // Keyboard focus rings on the arrows and days were distracting, e.g. on opening the popover.
+        .focusEffectDisabled()
         .onGeometryChange(for: CGFloat.self) { $0.size.width / 7 } action: { cellSize = $0 }
         .onAppear { displayedMonth = selection }
         // Follow the selection when it moves to another month (toolbar, Today, other views).

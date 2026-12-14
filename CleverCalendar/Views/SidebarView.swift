@@ -47,6 +47,7 @@ struct SidebarView: View {
         .toolbar {
             ToolbarItem {
                 Button("Add Calendar", systemImage: "plus") { model.isAddingCalendar = true }
+                    .focusEffectDisabled()
             }
         }
         .sheet(item: $model.editingCalendarID) { id in

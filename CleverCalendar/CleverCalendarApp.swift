@@ -27,7 +27,9 @@ struct CleverCalendarApp: App {
                 Button("Add Calendar…") { model.isAddingCalendar = true }
                     .keyboardShortcut("n")
             }
-            CommandGroup(before: .sidebar) {
+            // Replaces the system Show/Hide Sidebar item (⌃⌘S) to use ⌘B. Everything in the View
+            // menu lives in this group: items placed relative to .sidebar vanish when it's replaced.
+            CommandGroup(replacing: .sidebar) {
                 ForEach(Array(CalendarViewMode.allCases.enumerated()), id: \.element) { index, mode in
                     Button(String(localized: mode.title)) { model.viewMode = mode }
                         .keyboardShortcut(KeyEquivalent(Character(String(index + 1))))
@@ -43,6 +45,10 @@ struct CleverCalendarApp: App {
                     .keyboardShortcut(.rightArrow)
                     .disabled(model.isShowingSheet)
                 Divider()
+                Button(model.isSidebarVisible ? "Hide Sidebar" : "Show Sidebar") {
+                    withAnimation { model.isSidebarVisible.toggle() }
+                }
+                .keyboardShortcut("b")
             }
             CommandMenu("Calendar") {
                 Button("Refresh All") { Task { await library.refreshAll() } }

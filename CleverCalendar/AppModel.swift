@@ -12,6 +12,8 @@ final class AppModel {
         didSet { UserDefaults.standard.set(viewMode.rawValue, forKey: "viewMode") }
     }
     var isAddingCalendar = false
+    /// Toggled by View > Show/Hide Sidebar (⌘B) and the toolbar's sidebar button.
+    var isSidebarVisible = true
     /// The calendar whose Get Info sheet is open.
     var editingCalendarID: UUID?
 
